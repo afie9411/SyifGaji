@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyifGaji — Sistem Gaji &amp; Slip Gaji Runcit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      .print-shadow-none { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- MANDATORY LOGIN / REGISTER GATE -->
+  <div id="authGate" class="fixed inset-0 z-50 bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-6 py-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+            GitHub Pages • 100% Percuma (RM 0)
+          </span>
+          <span class="text-xs text-slate-400">SyifGaji</span>
+        </div>
+        <h1 class="text-xl font-bold mt-3">Log Masuk / Daftar Akaun</h1>
+        <p class="text-xs text-slate-300 mt-1">
+          Sila log masuk atau daftar akaun dahulu sebelum mengakses ruang kiraan gaji bulanan dan slip gaji.
+        </p>
+      </div>
+
+      <div class="p-6">
+        <div class="flex rounded-lg bg-slate-100 p-1 mb-4 text-sm font-medium">
+          <button id="tabLogin" type="button" onclick="switchAuthTab('login')" class="w-1/2 py-2 rounded-md bg-white text-slate-900 shadow-sm">
+            Log Masuk
+          </button>
+          <button id="tabRegister" type="button" onclick="switchAuthTab('register')" class="w-1/2 py-2 rounded-md text-slate-600 hover:text-slate-900">
+            Daftar Akaun
+          </button>
+        </div>
+
+        <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+          <div id="regNameField" class="hidden">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pengguna / Kedai</label>
+            <input id="authName" type="text" placeholder="Contoh: Admin Kedai 88" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">E-mel atau ID Pengguna</label>
+            <input id="authEmail" type="text" required placeholder="contoh: admin@kedai88.my" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Laluan</label>
+            <input id="authPassword" type="password" required placeholder="Minimum 4 aksara" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800" />
+          </div>
+
+          <p id="authError" class="text-xs text-rose-600 font-medium hidden"></p>
+
+          <button id="authSubmitBtn" type="submit" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition">
+            Log Masuk ke SyifGaji
+          </button>
+        </form>
+
+        <div class="mt-4 pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+          <span>Data disimpan per akaun di pelayar</span>
+          <button type="button" onclick="fillDemoCredentials()" class="text-slate-700 underline hover:text-slate-900">
+            Isi Demo Pantas
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="appShell" class="hidden max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- Top Header -->
+    <header class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">SyifGaji</h1>
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+            GitHub Pages • Percuma (RM 0)
+          </span>
+          <span id="activeUserBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+            Akaun: -
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-600 mt-1">
+          Aliran pantas isi terus <strong>Hari Penuh (1.0)</strong>, <strong>Halfday (0.5)</strong>, <strong>AL</strong>, dan <strong>UPL</strong> — lengkap dengan potongan berkanun, slip gaji &amp; eksport CSV/JSON.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="exportBackupJSON()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">
+          Backup JSON
+        </button>
+        <label class="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer">
+          Import JSON
+          <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+        </label>
+        <button type="button" onclick="exportPayrollCSV()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+          Export CSV
+        </button>
+        <button type="button" onclick="logoutUser()" class="px-3 py-2 text-xs font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
+          Log Keluar
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 12-Column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Direct Payroll Input (7 cols) -->
+      <section class="no-print lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">1. Kiraan Gaji Ringkas &amp; Terus (Hari, Halfday, AL, UPL)</h2>
+            <p class="text-xs text-slate-500">Isi terus angka bulanan staf — AL dikira 1.0 hari bergaji, Halfday = 0.5, UPL = 0.0 (tidak dibayar).</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="loadSampleStaff()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">
+              Muat Contoh Staf
+            </button>
+            <button type="button" onclick="resetForm()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200">
+              Kosongkan
+            </button>
+          </div>
+        </div>
+
+        <!-- Company & Period -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Syarikat / Kedai</label>
+            <input id="companyName" type="text" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bulan Gaji</label>
+            <input id="payMonth" type="month" value="2026-11" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Asas Pembahagi Hari Bulan</label>
+            <input id="monthDaysBase" type="number" step="0.5" min="1" value="26" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+
+        <!-- Staff Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ID Staf</label>
+            <input id="staffId" type="text" placeholder="Contoh: 07" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Staf</label>
+            <input id="staffName" type="text" placeholder="Contoh: ezedee" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Jawatan / Jabatan</label>
+            <input id="staffRole" type="text" placeholder="Contoh: Retail Assistant (88)" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+
+        <!-- Salary & Direct Day Counts -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gaji Pokok Bulanan (RM)</label>
+              <input id="basicSalary" type="number" step="0.01" min="0" value="1700" oninput="recalc()" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Elaun / Komisen (RM)</label>
+              <input id="allowance" type="number" step="0.01" min="0" value="0" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold text-slate-800 mb-2">Angka Ringkas Hari Bulan Ini (Isi Terus)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Hari Penuh (1.0)</label>
+                <input id="fullDays" type="number" step="1" min="0" value="22" oninput="recalc()" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
+                <span class="text-[11px] text-slate-500">≥ 7j 30m bersih</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Halfday (0.5)</label>
+                <input id="halfDays" type="number" step="1" min="0" value="1" oninput="recalc()" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg bg-white" />
+                <span class="text-[11px] text-slate-500">Kredit 0.5 hari/hari</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-emerald-700 mb-1">AL (Bergaji 1.0)</label>
+                <input id="alDays" type="number" step="0.5" min="0" value="1" oninput="recalc()" class="w-full px-3 py-2 text-sm font-semibold border border-emerald-300 rounded-lg bg-white" />
+                <span class="text-[11px] text-emerald-700">Cuti bergaji (1.0)</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-rose-700 mb-1">UPL (Tanpa Gaji 0.0)</label>
+                <input id="uplDays" type="number" step="0.5" min="0" value="1" oninput="recalc()" class="w-full px-3 py-2 text-sm font-semibold border border-rose-300 rounded-lg bg-white" />
+                <span class="text-[11px] text-rose-700">Tidak dibayar (0.0)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-xs">
+            <span>Hari Dikira Bergaji: <strong id="paidDaysDisplay" class="text-slate-900">23.5</strong> hari</span>
+            <span>Kadar Sehari (Asas / Hari Bulan): <strong id="dailyRateDisplay" class="text-slate-900">RM 65.38</strong></span>
+            <span>Gaji Pokok Dikira: <strong id="proratedBasicDisplay" class="text-emerald-700">RM 1,536.54</strong></span>
+          </div>
+        </div>
+
+        <!-- Overtime, Late Tolerance & Deductions -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Lebih Masa (OT 1.5x)</label>
+            <input id="otHours" type="number" step="0.5" min="0" value="0" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Minit Lewat (Had RM 10)</label>
+            <input id="lateMinutes" type="number" step="1" min="0" value="0" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <span class="text-[11px] text-slate-500">Kadar RM 0.50/min, maks RM 10.00</span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pendahuluan / Potongan Lain (RM)</label>
+            <input id="otherDeduction" type="number" step="0.01" min="0" value="0" oninput="recalc()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+
+        <!-- Statutory Toggles -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
+            <input id="chkKwsp" type="checkbox" checked onchange="recalc()" class="rounded" />
+            <span>KWSP (11%)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
+            <input id="chkPerkeso" type="checkbox" checked onchange="recalc()" class="rounded" />
+            <span>PERKESO</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
+            <input id="chkEis" type="checkbox" checked onchange="recalc()" class="rounded" />
+            <span>EIS (0.2%)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
+            <input id="chkSkbbk" type="checkbox" onchange="recalc()" class="rounded" />
+            <span>SKBBK</span>
+          </label>
+          <div>
+            <input id="pcbAmount" type="number" step="0.01" min="0" value="0" placeholder="PCB (RM)" oninput="recalc()" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="addToMonthlyRun()" class="px-4 py-2.5 text-sm font-semibold rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm">
+            + Tambah ke Rekod Gaji Bulanan
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Live Summary & Payslip Preview (5 cols) -->
+      <section class="lg:col-span-5 space-y-6">
+        <!-- Live Calculation Card -->
+        <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900">Ringkasan Kiraan Langsung</h2>
+            <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-700" id="summaryPeriodTag">2026-11</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[11px] text-slate-500">Gaji Kasar (Gross Pay)</div>
+              <div id="grossPayDisplay" class="text-lg font-bold text-slate-900 mt-0.5">RM 0.00</div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-[11px] text-emerald-700">Gaji Bersih (Net Pay)</div>
+              <div id="netPayDisplay" class="text-lg font-bold text-emerald-800 mt-0.5">RM 0.00</div>
+            </div>
+          </div>
+
+          <div class="text-xs space-y-1.5 pt-2 border-t border-slate-100">
+            <div class="flex justify-between"><span class="text-slate-600">Bayaran Lebih Masa (OT):</span><span id="otPayDisplay" class="font-medium">RM 0.00</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">Potongan Lewat (Maks RM 10):</span><span id="lateDedDisplay" class="font-medium text-rose-600">-RM 0.00</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">KWSP Pekerja (11%):</span><span id="kwspDisplay" class="font-medium text-rose-600">-RM 0.00</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">PERKESO Pekerja:</span><span id="perkesoDisplay" class="font-medium text-rose-600">-RM 0.00</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">EIS Pekerja (0.2%):</span><span id="eisDisplay" class="font-medium text-rose-600">-RM 0.00</span></div>
+            <div class="flex justify-between"><span class="text-slate-600">SKBBK / PCB / Lain-lain:</span><span id="otherDedDisplay" class="font-medium text-rose-600">-RM 0.00</span></div>
+          </div>
+        </div>
+
+        <!-- Printable Payslip Preview -->
+        <div id="payslipCard" class="print-shadow-none bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Penyata Gaji / Payslip</div>
+              <h3 id="slipCompany" class="text-lg font-bold text-slate-900">Syarikat Runcit</h3>
+              <p id="slipPeriod" class="text-xs text-slate-500">Bulan: 2026-11</p>
+            </div>
+            <div class="no-print flex items-center gap-2">
+              <button type="button" onclick="window.print()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 hover:bg-slate-800 text-white">
+                Cetak Slip
+              </button>
+              <button type="button" onclick="downloadPayslipHTML()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">
+                Muat Turun HTML
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div><span class="text-slate-500">Nama:</span> <strong id="slipName">-</strong></div>
+            <div><span class="text-slate-500">ID Staf:</span> <strong id="slipId">-</strong></div>
+            <div><span class="text-slate-500">Jawatan:</span> <strong id="slipRole">-</strong></div>
+            <div><span class="text-slate-500">Hari Bergaji:</span> <strong id="slipPaidDays">0</strong> hari</div>
+            <div class="col-span-2 pt-1 border-t border-slate-200 flex flex-wrap gap-3 text-[11px] text-slate-600">
+              <span>Penuh (1.0): <strong id="slipFull">0</strong></span>
+              <span>Halfday (0.5): <strong id="slipHalf">0</strong></span>
+              <span>AL (1.0): <strong id="slipAL">0</strong></span>
+              <span>UPL (0.0): <strong id="slipUPL">0</strong></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="space-y-1">
+              <div class="font-bold text-slate-700 border-b border-slate-100 pb-1">Pendapatan</div>
+              <div class="flex justify-between"><span>Gaji Pokok</span><span id="slipBasic">RM 0.00</span></div>
+              <div class="flex justify-between"><span>Elaun / Komisen</span><span id="slipAllow">RM 0.00</span></div>
+              <div class="flex justify-between"><span>Lebih Masa (OT)</span><span id="slipOT">RM 0.00</span></div>
+            </div>
+            <div class="space-y-1">
+              <div class="font-bold text-slate-700 border-b border-slate-100 pb-1">Potongan</div>
+              <div class="flex justify-between"><span>KWSP / PERKESO / EIS</span><span id="slipStatutory">RM 0.00</span></div>
+              <div class="flex justify-between"><span>Lewat / SKBBK / PCB / Lain</span><span id="slipOtherDed">RM 0.00</span></div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t-2 border-slate-900 flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-900">Gaji Bersih Diterima (Net Pay)</span>
+            <span id="slipNet" class="text-lg font-extrabold text-emerald-700">RM 0.00</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Monthly Payroll Run Table -->
+    <section class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">2. Senarai Gaji Bulanan Tersimpan</h2>
+          <p class="text-xs text-slate-500">Klik pada baris staf untuk muat semula ke borang/slip gaji, atau eksport CSV ke Excel.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-slate-600">Jumlah Rekod: <strong id="runCountBadge">0</strong></span>
+          <button type="button" onclick="clearMonthlyRun()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
+            Padam Semua Rekod
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <th class="py-2.5 px-3">ID</th>
+              <th class="py-2.5 px-3">Nama</th>
+              <th class="py-2.5 px-3">Bulan</th>
+              <th class="py-2.5 px-3 text-right">Penuh</th>
+              <th class="py-2.5 px-3 text-right">Halfday</th>
+              <th class="py-2.5 px-3 text-right">AL</th>
+              <th class="py-2.5 px-3 text-right">UPL</th>
+              <th class="py-2.5 px-3 text-right">Hari Bergaji</th>
+              <th class="py-2.5 px-3 text-right">Gaji Kasar</th>
+              <th class="py-2.5 px-3 text-right">Potongan</th>
+              <th class="py-2.5 px-3 text-right">Gaji Bersih</th>
+              <th class="py-2.5 px-3 text-center">Tindakan</th>
+            </tr>
+          </thead>
+          <tbody id="payrollRunBody" class="divide-y divide-slate-100">
+            <tr>
+              <td colspan="12" class="py-6 text-center text-slate-400">Belum ada rekod gaji bulanan ditambah.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Optional Reference Scanner (.xls / .xlsx Attend. Logs) -->
+    <details class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <summary class="cursor-pointer font-bold text-sm text-slate-800 flex items-center justify-between">
+        <span>3. Rujukan Pilihan: Imbas Fail Thumbprint (.xls / .xlsx — Attend. Logs)</span>
+        <span class="text-xs font-normal text-slate-500">Buka hanya bila perlu rujuk log, rehat ~2 jam &amp; jam ≥ 7j 30m</span>
+      </summary>
+
+      <div class="mt-4 space-y-4 border-t border-slate-100 pt-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-slate-600">
+            Kira jam kerja bersih sebenar daripada pasangan masa imbasan: <strong>≥ 7j 30m (450m) = 1.0 hari</strong>, <strong>3j 45m–&lt;7j 30m = 0.5 hari</strong>, dan menandakan <strong>Rehat ~2 Jam (≥ 110m)</strong>.
+          </div>
+          <label class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">
+            Pilih Fail .xls / .xlsx
+            <input type="file" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="handleThumbprintUpload(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div id="thumbprintStatus" class="text-xs text-slate-500">Tiada fail thumbprint dimuat naik (pilihan).</div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 border-b border-slate-200">
+                <th class="py-2 px-3">ID</th>
+                <th class="py-2 px-3">Nama</th>
+                <th class="py-2 px-3 text-right">Hari Hadir</th>
+                <th class="py-2 px-3 text-right">Penuh (≥7j30m)</th>
+                <th class="py-2 px-3 text-right">Halfday (0.5)</th>
+                <th class="py-2 px-3 text-right">Rehat ~2j</th>
+                <th class="py-2 px-3 text-right">Semak (3P/Pendek)</th>
+                <th class="py-2 px-3 text-right">Kredit Hari</th>
+                <th class="py-2 px-3 text-center">Pindah ke Borang</th>
+              </tr>
+            </thead>
+            <tbody id="thumbprintBody" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="9" class="py-4 text-center text-slate-400">Muat naik fail seperti <code>11-26 88.xls</code> jika ingin merujuk log imbasan.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    const AUTH_USERS_KEY = 'syifgaji_users_v1';
+    const AUTH_SESSION_KEY = 'syifgaji_session_v1';
+    let currentAuthMode = 'login';
+    let currentUser = null;
+    let workspaceData = getDefaultWorkspace();
+
+    function getDefaultWorkspace() {
+      return {
+        companyName: '88 Marketing / Kedai Runcit',
+        payMonth: '2026-11',
+        monthDaysBase: 26,
+        records: []
+      };
+    }
+
+    function switchAuthTab(mode) {
+      currentAuthMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const regNameField = document.getElementById('regNameField');
+      const authSubmitBtn = document.getElementById('authSubmitBtn');
+      const authError = document.getElementById('authError');
+      authError.classList.add('hidden');
+
+      if (mode === 'login') {
+        tabLogin.className = 'w-1/2 py-2 rounded-md bg-white text-slate-900 shadow-sm';
+        tabRegister.className = 'w-1/2 py-2 rounded-md text-slate-600 hover:text-slate-900';
+        regNameField.classList.add('hidden');
+        authSubmitBtn.textContent = 'Log Masuk ke SyifGaji';
+      } else {
+        tabRegister.className = 'w-1/2 py-2 rounded-md bg-white text-slate-900 shadow-sm';
+        tabLogin.className = 'w-1/2 py-2 rounded-md text-slate-600 hover:text-slate-900';
+        regNameField.classList.remove('hidden');
+        authSubmitBtn.textContent = 'Daftar Akaun Baru';
+      }
+    }
+
+    function fillDemoCredentials() {
+      switchAuthTab('login');
+      document.getElementById('authEmail').value = 'admin@kedai88.my';
+      document.getElementById('authPassword').value = '1234';
+    }
+
+    function loadUsers() {
+      try {
+        return JSON.parse(localStorage.getItem(AUTH_USERS_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveUsers(users) {
+      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+    }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const name = document.getElementById('authName').value.trim();
+      const errEl = document.getElementById('authError');
+      errEl.classList.add('hidden');
+
+      if (!email || password.length < 4) {
+        errEl.textContent = 'Sila masukkan e-mel/ID dan kata laluan sekurang-kurangnya 4 aksara.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const users = loadUsers();
+      if (currentAuthMode === 'register') {
+        if (users[email]) {
+          errEl.textContent = 'Akaun ini sudah wujud. Sila log masuk.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        users[email] = {
+          email,
+          name: name || email.split('@')[0],
+          password
+        };
+        saveUsers(users);
+        activateSession(users[email]);
+      } else {
+        // Allow quick first-time login if user types demo credentials or existing user
+        if (!users[email] && email === 'admin@kedai88.my' && password === '1234') {
+          users[email] = { email, name: 'Admin Kedai 88', password };
+          saveUsers(users);
+        }
+        if (!users[email] || users[email].password !== password) {
+          errEl.textContent = 'E-mel/ID atau kata laluan tidak sah. Cuba Daftar Akaun atau isi Demo Pantas.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        activateSession(users[email]);
+      }
+    }
+
+    function activateSession(user) {
+      currentUser = user;
+      localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ email: user.email }));
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('activeUserBadge').textContent = `Akaun: ${user.name} (${user.email})`;
+      loadUserWorkspace();
+      recalc();
+      renderPayrollRun();
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('authGate').classList.remove('hidden');
+    }
+
+    function getWorkspaceKey() {
+      return `syifgaji_ws_${encodeURIComponent(currentUser.email)}`;
+    }
+
+    function loadUserWorkspace() {
+      if (!currentUser) return;
+      try {
+        const raw = localStorage.getItem(getWorkspaceKey());
+        workspaceData = raw ? { ...getDefaultWorkspace(), ...JSON.parse(raw) } : getDefaultWorkspace();
+      } catch {
+        workspaceData = getDefaultWorkspace();
+      }
+      document.getElementById('companyName').value = workspaceData.companyName || '88 Marketing / Kedai Runcit';
+      document.getElementById('payMonth').value = workspaceData.payMonth || '2026-11';
+      document.getElementById('monthDaysBase').value = workspaceData.monthDaysBase || 26;
+    }
+
+    function saveUserWorkspace() {
+      if (!currentUser) return;
+      workspaceData.companyName = document.getElementById('companyName').value.trim() || '88 Marketing / Kedai Runcit';
+      workspaceData.payMonth = document.getElementById('payMonth').value || '2026-11';
+      workspaceData.monthDaysBase = parseFloat(document.getElementById('monthDaysBase').value) || 26;
+      localStorage.setItem(getWorkspaceKey(), JSON.stringify(workspaceData));
+    }
+
+    function fmtRM(val) {
+      const n = Number.isFinite(val) ? val : 0;
+      return 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function calcPerkesoEmployee(gross) {
+      if (gross <= 0) return 0;
+      if (gross <= 50) return 0.10;
+      if (gross <= 70) return 0.20;
+      if (gross <= 100) return 0.35;
+      if (gross <= 140) return 0.50;
+      if (gross <= 200) return 0.70;
+      if (gross <= 300) return 1.00;
+      if (gross <= 400) return 1.50;
+      if (gross <= 500) return 2.00;
+      if (gross <= 600) return 2.50;
+      if (gross <= 700) return 3.00;
+      if (gross <= 800) return 3.50;
+      if (gross <= 900) return 4.00;
+      if (gross <= 1000) return 4.50;
+      if (gross <= 1100) return 5.00;
+      if (gross <= 1200) return 5.50;
+      if (gross <= 1300) return 6.00;
+      if (gross <= 1400) return 6.50;
+      if (gross <= 1500) return 7.00;
+      if (gross <= 1600) return 7.50;
+      if (gross <= 1700) return 8.00;
+      if (gross <= 1800) return 8.50;
+      if (gross <= 1900) return 9.00;
+      if (gross <= 2000) return 9.50;
+      if (gross <= 2100) return 10.00;
+      if (gross <= 2200) return 10.50;
+      if (gross <= 2300) return 11.00;
+      if (gross <= 2400) return 11.50;
+      if (gross <= 2500) return 12.00;
+      if (gross <= 2600) return 12.50;
+      if (gross <= 2700) return 13.00;
+      if (gross <= 2800) return 13.50;
+      if (gross <= 2900) return 14.00;
+      if (gross <= 3000) return 14.50;
+      if (gross <= 3100) return 15.00;
+      if (gross <= 3200) return 15.50;
+      if (gross <= 3300) return 16.00;
+      if (gross <= 3400) return 16.50;
+      if (gross <= 3500) return 17.00;
+      if (gross <= 3600) return 17.50;
+      if (gross <= 3700) return 18.00;
+      if (gross <= 3800) return 18.50;
+      if (gross <= 3900) return 19.00;
+      if (gross <= 4000) return 19.50;
+      return 19.75;
+    }
+
+    function calcSkbbk(gross) {
+      if (gross <= 0) return 0;
+      return Math.round(gross * 0.002 * 100) / 100;
+    }
+
+    function getCurrentCalculation() {
+      const companyName = document.getElementById('companyName').value.trim() || '88 Marketing / Kedai Runcit';
+      const payMonth = document.getElementById('payMonth').value || '2026-11';
+      const monthDaysBase = Math.max(1, parseFloat(document.getElementById('monthDaysBase').value) || 26);
+
+      const staffId = document.getElementById('staffId').value.trim() || '-';
+      const staffName = document.getElementById('staffName').value.trim() || 'Staf Tanpa Nama';
+      const staffRole = document.getElementById('staffRole').value.trim() || 'Retail Assistant';
+
+      const basicSalary = Math.max(0, parseFloat(document.getElementById('basicSalary').value) || 0);
+      const allowance = Math.max(0, parseFloat(document.getElementById('allowance').value) || 0);
+
+      // Direct day inputs: Full (1.0), Halfday (0.5), AL (1.0 paid), UPL (0.0 unpaid)
+      const fullDays = Math.max(0, parseFloat(document.getElementById('fullDays').value) || 0);
+      const halfDays = Math.max(0, parseFloat(document.getElementById('halfDays').value) || 0);
+      const alDays = Math.max(0, parseFloat(document.getElementById('alDays').value) || 0);
+      const uplDays = Math.max(0, parseFloat(document.getElementById('uplDays').value) || 0);
+
+      const paidDays = (fullDays * 1.0) + (halfDays * 0.5) + (alDays * 1.0);
+      const dailyRate = basicSalary / monthDaysBase;
+      const proratedBasic = dailyRate * paidDays;
+
+      const otHours = Math.max(0, parseFloat(document.getElementById('otHours').value) || 0);
+      const hourlyRate = dailyRate / 8;
+      const otPay = otHours * hourlyRate * 1.5;
+
+      const grossPay = proratedBasic + allowance + otPay;
+
+      const lateMinutes = Math.max(0, parseFloat(document.getElementById('lateMinutes').value) || 0);
+      const lateDeduction = Math.min(10, lateMinutes * 0.50);
+
+      const otherDeduction = Math.max(0, parseFloat(document.getElementById('otherDeduction').value) || 0);
+      const pcbAmount = Math.max(0, parseFloat(document.getElementById('pcbAmount').value) || 0);
+
+      const kwsp = document.getElementById('chkKwsp').checked ? Math.ceil(grossPay * 0.11) : 0;
+      const perkeso = document.getElementById('chkPerkeso').checked ? calcPerkesoEmployee(grossPay) : 0;
+      const eis = document.getElementById('chkEis').checked ? Math.round(grossPay * 0.002 * 100) / 100 : 0;
+      const skbbk = document.getElementById('chkSkbbk').checked ? calcSkbbk(grossPay) : 0;
+
+      const statutoryTotal = kwsp + perkeso + eis;
+      const otherDedTotal = lateDeduction + otherDeduction + pcbAmount + skbbk;
+      const totalDeductions = statutoryTotal + otherDedTotal;
+      const netPay = Math.max(0, grossPay - totalDeductions);
+
+      return {
+        companyName, payMonth, monthDaysBase,
+        staffId, staffName, staffRole,
+        basicSalary, allowance,
+        fullDays, halfDays, alDays, uplDays,
+        paidDays, dailyRate, proratedBasic,
+        otHours, otPay, grossPay,
+        lateMinutes, lateDeduction,
+        kwsp, perkeso, eis, skbbk, pcbAmount, otherDeduction,
+        statutoryTotal, otherDedTotal, totalDeductions, netPay
+      };
+    }
+
+    function recalc() {
+      const c = getCurrentCalculation();
+      saveUserWorkspace();
+
+      document.getElementById('paidDaysDisplay').textContent = c.paidDays.toFixed(1);
+      document.getElementById('dailyRateDisplay').textContent = fmtRM(c.dailyRate);
+      document.getElementById('proratedBasicDisplay').textContent = fmtRM(c.proratedBasic);
+
+      document.getElementById('summaryPeriodTag').textContent = c.payMonth;
+      document.getElementById('grossPayDisplay').textContent = fmtRM(c.grossPay);
+      document.getElementById('netPayDisplay').textContent = fmtRM(c.netPay);
+      document.getElementById('otPayDisplay').textContent = fmtRM(c.otPay);
+      document.getElementById('lateDedDisplay').textContent = '-' + fmtRM(c.lateDeduction);
+      document.getElementById('kwspDisplay').textContent = '-' + fmtRM(c.kwsp);
+      document.getElementById('perkesoDisplay').textContent = '-' + fmtRM(c.perkeso);
+      document.getElementById('eisDisplay').textContent = '-' + fmtRM(c.eis);
+      document.getElementById('otherDedDisplay').textContent = '-' + fmtRM(c.otherDeduction + c.pcbAmount + c.skbbk);
+
+      // Update payslip preview
+      document.getElementById('slipCompany').textContent = c.companyName;
+      document.getElementById('slipPeriod').textContent = `Bulan: ${c.payMonth}`;
+      document.getElementById('slipName').textContent = c.staffName;
+      document.getElementById('slipId').textContent = c.staffId;
+      document.getElementById('slipRole').textContent = c.staffRole;
+      document.getElementById('slipPaidDays').textContent = c.paidDays.toFixed(1);
+      document.getElementById('slipFull').textContent = c.fullDays;
+      document.getElementById('slipHalf').textContent = c.halfDays;
+      document.getElementById('slipAL').textContent = c.alDays;
+      document.getElementById('slipUPL').textContent = c.uplDays;
+
+      document.getElementById('slipBasic').textContent = fmtRM(c.proratedBasic);
+      document.getElementById('slipAllow').textContent = fmtRM(c.allowance);
+      document.getElementById('slipOT').textContent = fmtRM(c.otPay);
+      document.getElementById('slipStatutory').textContent = '-' + fmtRM(c.statutoryTotal);
+      document.getElementById('slipOtherDed').textContent = '-' + fmtRM(c.otherDedTotal);
+      document.getElementById('slipNet').textContent = fmtRM(c.netPay);
+    }
+
+    function loadSampleStaff() {
+      document.getElementById('staffId').value = '07';
+      document.getElementById('staffName').value = 'ezedee';
+      document.getElementById('staffRole').value = 'Retail Assistant (88)';
+      document.getElementById('basicSalary').value = '1700';
+      document.getElementById('allowance').value = '50';
+      document.getElementById('fullDays').value = '22';
+      document.getElementById('halfDays').value = '1';
+      document.getElementById('alDays').value = '1';
+      document.getElementById('uplDays').value = '1';
+      document.getElementById('otHours').value = '4';
+      document.getElementById('lateMinutes').value = '8';
+      document.getElementById('otherDeduction').value = '0';
+      recalc();
+    }
+
+    function resetForm() {
+      document.getElementById('staffId').value = '';
+      document.getElementById('staffName').value = '';
+      document.getElementById('staffRole').value = '';
+      document.getElementById('basicSalary').value = '1700';
+      document.getElementById('allowance').value = '0';
+      document.getElementById('fullDays').value = '0';
+      document.getElementById('halfDays').value = '0';
+      document.getElementById('alDays').value = '0';
+      document.getElementById('uplDays').value = '0';
+      document.getElementById('otHours').value = '0';
+      document.getElementById('lateMinutes').value = '0';
+      document.getElementById('otherDeduction').value = '0';
+      document.getElementById('pcbAmount').value = '0';
+      recalc();
+    }
+
+    function addToMonthlyRun() {
+      const c = getCurrentCalculation();
+      const entry = {
+        uid: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        ...c
+      };
+      workspaceData.records.push(entry);
+      saveUserWorkspace();
+      renderPayrollRun();
+    }
+
+    function deletePayrollRecord(uid) {
+      workspaceData.records = workspaceData.records.filter(r => r.uid !== uid);
+      saveUserWorkspace();
+      renderPayrollRun();
+    }
+
+    function clearMonthlyRun() {
+      if (!workspaceData.records.length) return;
+      workspaceData.records = [];
+      saveUserWorkspace();
+      renderPayrollRun();
+    }
+
+    function loadRecordToForm(uid) {
+      const r = workspaceData.records.find(item => item.uid === uid);
+      if (!r) return;
+      document.getElementById('companyName').value = r.companyName;
+      document.getElementById('payMonth').value = r.payMonth;
+      document.getElementById('monthDaysBase').value = r.monthDaysBase;
+      document.getElementById('staffId').value = r.staffId;
+      document.getElementById('staffName').value = r.staffName;
+      document.getElementById('staffRole').value = r.staffRole;
+      document.getElementById('basicSalary').value = r.basicSalary;
+      document.getElementById('allowance').value = r.allowance;
+      document.getElementById('fullDays').value = r.fullDays;
+      document.getElementById('halfDays').value = r.halfDays;
+      document.getElementById('alDays').value = r.alDays;
+      document.getElementById('uplDays').value = r.uplDays;
+      document.getElementById('otHours').value = r.otHours;
+      document.getElementById('lateMinutes').value = r.lateMinutes;
+      document.getElementById('otherDeduction').value = r.otherDeduction;
+      document.getElementById('pcbAmount').value = r.pcbAmount;
+      recalc();
+    }
+
+    function renderPayrollRun() {
+      const tbody = document.getElementById('payrollRunBody');
+      const recs = workspaceData.records || [];
+      document.getElementById('runCountBadge').textContent = recs.length;
+
+      if (!recs.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="py-6 text-center text-slate-400">Belum ada rekod gaji bulanan ditambah.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = recs.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-medium text-slate-700">${escapeHtml(r.staffId)}</td>
+          <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(r.staffName)}</td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(r.payMonth)}</td>
+          <td class="py-2.5 px-3 text-right">${Number(r.fullDays).toFixed(0)}</td>
+          <td class="py-2.5 px-3 text-right">${Number(r.halfDays).toFixed(0)}</td>
+          <td class="py-2.5 px-3 text-right text-emerald-700 font-medium">${Number(r.alDays).toFixed(1)}</td>
+          <td class="py-2.5 px-3 text-right text-rose-700 font-medium">${Number(r.uplDays).toFixed(1)}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-slate-900">${Number(r.paidDays).toFixed(1)}</td>
+          <td class="py-2.5 px-3 text-right">${fmtRM(r.grossPay)}</td>
+          <td class="py-2.5 px-3 text-right text-rose-600">-${fmtRM(r.totalDeductions)}</td>
+          <td class="py-2.5 px-3 text-right font-bold text-emerald-700">${fmtRM(r.netPay)}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap space-x-1">
+            <button type="button" onclick="loadRecordToForm('${r.uid}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium">Buka Slip</button>
+            <button type="button" onclick="deletePayrollRecord('${r.uid}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium">Padam</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function exportPayrollCSV() {
+      const recs = workspaceData.records || [];
+      if (!recs.length) {
+        alert('Tiada rekod gaji dalam senarai untuk dieksport ke CSV.');
+        return;
+      }
+      const headers = [
+        'Bulan', 'Syarikat', 'ID Staf', 'Nama Staf', 'Jawatan',
+        'Gaji Pokok Asas', 'Hari Penuh (1.0)', 'Halfday (0.5)', 'AL (1.0)', 'UPL (0.0)',
+        'Hari Dikira Bergaji', 'Gaji Pokok Dikira', 'Elaun', 'OT',
+        'Gaji Kasar', 'KWSP', 'PERKESO', 'EIS', 'SKBBK', 'Lewat', 'PCB', 'Potongan Lain',
+        'Jumlah Potongan', 'Gaji Bersih'
+      ];
+      const lines = [headers.join(',')];
+      recs.forEach(r => {
+        const row = [
+          r.payMonth, r.companyName, r.staffId, r.staffName, r.staffRole,
+          r.basicSalary.toFixed(2), r.fullDays, r.halfDays, r.alDays, r.uplDays,
+          r.paidDays.toFixed(1), r.proratedBasic.toFixed(2), r.allowance.toFixed(2), r.otPay.toFixed(2),
+          r.grossPay.toFixed(2), r.kwsp.toFixed(2), r.perkeso.toFixed(2), r.eis.toFixed(2),
+          r.skbbk.toFixed(2), r.lateDeduction.toFixed(2), r.pcbAmount.toFixed(2), r.otherDeduction.toFixed(2),
+          r.totalDeductions.toFixed(2), r.netPay.toFixed(2)
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        lines.push(row.join(','));
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SyifGaji_MY_${workspaceData.payMonth || 'payroll'}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportBackupJSON() {
+      saveUserWorkspace();
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        account: currentUser ? currentUser.email : 'local',
+        workspace: workspaceData
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SyifGaji_MY_Backup_${workspaceData.payMonth || 'data'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const incoming = parsed.workspace ? parsed.workspace : parsed;
+          workspaceData = { ...getDefaultWorkspace(), ...incoming };
+          saveUserWorkspace();
+          loadUserWorkspace();
+          recalc();
+          renderPayrollRun();
+          alert('Backup JSON berjaya diimport.');
+        } catch {
+          alert('Fail JSON tidak sah.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function downloadPayslipHTML() {
+      const c = getCurrentCalculation();
+      const docHtml = `<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"><title>Slip Gaji - ${escapeHtml(c.staffName)}</title>
+      <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;max-width:680px;margin:auto;}
+      .box{border:1px solid #cbd5e1;border-radius:12px;padding:20px;} .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;}
+      .total{font-weight:bold;font-size:16px;border-top:2px solid #0f172a;margin-top:10px;padding-top:10px;}</style></head>
+      <body><div class="box"><h2>${escapeHtml(c.companyName)}</h2><p>Penyata Gaji Bulanan: <strong>${escapeHtml(c.payMonth)}</strong></p>
+      <p>Nama: <strong>${escapeHtml(c.staffName)}</strong> (ID: ${escapeHtml(c.staffId)}) • Jawatan: ${escapeHtml(c.staffRole)}</p>
+      <p>Penuh (1.0): <strong>${c.fullDays}</strong> | Halfday (0.5): <strong>${c.halfDays}</strong> | AL (1.0): <strong>${c.alDays}</strong> | UPL (0.0): <strong>${c.uplDays}</strong> | Hari Bergaji: <strong>${c.paidDays.toFixed(1)}</strong></p>
+      <div class="row"><span>Gaji Pokok Dikira</span><span>${fmtRM(c.proratedBasic)}</span></div>
+      <div class="row"><span>Elaun / Komisen</span><span>${fmtRM(c.allowance)}</span></div>
+      <div class="row"><span>Lebih Masa (OT)</span><span>${fmtRM(c.otPay)}</span></div>
+      <div class="row"><span>KWSP / PERKESO / EIS</span><span>-${fmtRM(c.statutoryTotal)}</span></div>
+      <div class="row"><span>Lewat / SKBBK / PCB / Lain</span><span>-${fmtRM(c.otherDedTotal)}</span></div>
+      <div class="row total"><span>Gaji Bersih (Net Pay)</span><span>${fmtRM(c.netPay)}</span></div></div></body></html>`;
+      const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Slip_Gaji_${c.staffName}_${c.payMonth}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Optional Reference Scanner for .xls / .xlsx Attend. Logs
+    function toMins(tStr) {
+      const parts = String(tStr || '').trim().split(':');
+      if (parts.length < 2) return null;
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (Number.isNaN(h) || Number.isNaN(m)) return null;
+      return h * 60 + m;
+    }
+
+    function handleThumbprintUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const sheetName = wb.SheetNames.find(n => n.toLowerCase().includes('attend. logs')) || wb.SheetNames[0];
+          const ws = wb.Sheets[sheetName];
+          const grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+          const parsedStaff = [];
+          for (let r = 0; r < grid.length - 2; r++) {
+            const c0 = String(grid[r + 1][0] || '').trim();
+            if (c0 === 'ID :') {
+              const id = String(grid[r + 1][2] || '').trim();
+              const name = String(grid[r + 1][9] || '').trim();
+              const punchRow = grid[r + 2] || [];
+
+              let daysPresent = 0;
+              let fullDays = 0;
+              let halfDays = 0;
+              let twoHrBreaks = 0;
+              let reviewFlags = 0;
+              let creditDays = 0;
+
+              for (let d = 0; d < 30; d++) {
+                const rawCell = String(punchRow[d] || '').trim();
+                if (!rawCell) continue;
+                const times = rawCell.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+                const mins = times.map(toMins).filter(v => v !== null);
+                if (!mins.length) continue;
+
+                daysPresent += 1;
+                let workMins = 0;
+                let maxGap = 0;
+
+                if (mins.length >= 4) {
+                  workMins = Math.max(0, mins[1] - mins[0]) + Math.max(0, mins[3] - mins[2]);
+                  maxGap = Math.max(0, mins[2] - mins[1]);
+                } else if (mins.length === 3) {
+                  const g1 = Math.max(0, mins[1] - mins[0]);
+                  const g2 = Math.max(0, mins[2] - mins[1]);
+                  maxGap = Math.max(g1, g2);
+                  workMins = maxGap >= 90 ? Math.min(g1, g2) : Math.max(0, mins[2] - mins[0]);
+                  reviewFlags += 1;
+                } else if (mins.length === 2) {
+                  workMins = Math.max(0, mins[1] - mins[0]);
+                  reviewFlags += 1;
+                } else {
+                  reviewFlags += 1;
+                }
+
+                if (maxGap >= 110) twoHrBreaks += 1;
+
+                if (mins.length >= 2 && workMins >= 450) {
+                  fullDays += 1;
+                  creditDays += 1.0;
+                } else if (mins.length >= 2 && workMins >= 225) {
+                  halfDays += 1;
+                  creditDays += 0.5;
+                } else if (mins.length >= 2) {
+                  reviewFlags += 1;
+                }
+              }
+
+              parsedStaff.push({
+                id, name, daysPresent, fullDays, halfDays, twoHrBreaks, reviewFlags, creditDays
+              });
+            }
+          }
+
+          renderThumbprintTable(parsedStaff, file.name, sheetName);
+        } catch (err) {
+          document.getElementById('thumbprintStatus').textContent = 'Gagal membaca fail: ' + err.message;
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    function renderThumbprintTable(staffList, fileName, sheetName) {
+      const statusEl = document.getElementById('thumbprintStatus');
+      const tbody = document.getElementById('thumbprintBody');
+      statusEl.textContent = `Fail: ${fileName} (Helaian: ${sheetName}) — ${staffList.length} staf dikesan.`;
+
+      if (!staffList.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-4 text-center text-slate-400">Tiada blok staf ditemui pada helaian tersebut.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = staffList.map((s, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3">${escapeHtml(s.id)}</td>
+          <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
+          <td class="py-2 px-3 text-right">${s.daysPresent}</td>
+          <td class="py-2 px-3 text-right">${s.fullDays}</td>
+          <td class="py-2 px-3 text-right">${s.halfDays}</td>
+          <td class="py-2 px-3 text-right ${s.twoHrBreaks ? 'text-amber-700 font-semibold' : ''}">${s.twoHrBreaks}</td>
+          <td class="py-2 px-3 text-right ${s.reviewFlags ? 'text-rose-700 font-semibold' : ''}">${s.reviewFlags}</td>
+          <td class="py-2 px-3 text-right font-bold text-slate-900">${s.creditDays.toFixed(1)}</td>
+          <td class="py-2 px-3 text-center">
+            <button type="button" onclick='applyThumbprintStaff(${JSON.stringify(s)})' class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
+              Guna Hari
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function applyThumbprintStaff(s) {
+      document.getElementById('staffId').value = s.id;
+      document.getElementById('staffName').value = s.name;
+      document.getElementById('fullDays').value = s.fullDays;
+      document.getElementById('halfDays').value = s.halfDays;
+      recalc();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Check existing session on load
+    (function init() {
+      try {
+        const sess = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+        const users = loadUsers();
+        if (sess && sess.email && users[sess.email]) {
+          activateSession(users[sess.email]);
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>
